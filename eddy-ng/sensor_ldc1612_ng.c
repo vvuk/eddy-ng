@@ -500,17 +500,15 @@ command_ldc1612_ng_setup_home(uint32_t *args)
         return;
     }
 
-    if (ld->rest_ticks == 0) {
-        notify_trigger(ld, other_reason_base);
-        dprint("sensor not started!");
-        return;
-    }
+    // Refuse by shutting down: the host gets no reply to this command.
+    // notify_trigger can't refuse here: ld->ts is set below, so it is still the
+    // last home's trsync, or NULL (finish_home clears it), and a trigger that
+    // misses this home's trsync leaves the move running with nothing armed.
+    if (ld->rest_ticks == 0)
+        shutdown("ldc1612_ng: setup_home with the sensor stopped");
 
-    if (lh->mode != HOME_MODE_NONE) {
-        notify_trigger(ld, other_reason_base);
-        dprint("homing already set up!");
-        return;
-    }
+    if (lh->mode != HOME_MODE_NONE)
+        shutdown("ldc1612_ng: setup_home with a home already set up");
 
     // Clear the homing state before setting up
     memset(lh, 0, sizeof(*lh));
