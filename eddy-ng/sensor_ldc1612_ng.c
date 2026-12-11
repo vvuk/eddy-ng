@@ -657,8 +657,13 @@ check_error(struct ldc1612_ng* ld, uint32_t data, uint32_t time)
 
     // Ignore amplitude too high errors for homing,
     // because this is generally the probe being very
-    // far from the build plate.
-    if (!is_tap && (ld->last_status & STATUS_ERR_AHE) != 0) {
+    // far from the build plate. The STATUS read that goes
+    // with a sample doesn't always show ERR_AHE when the
+    // sample has an amplitude error, so of those, only
+    // amplitude-low stops homing.
+    if (!is_tap && ((ld->last_status & STATUS_ERR_AHE) != 0
+                    || (SAMPLE_ERR(data) == SAMPLE_ERR_AE
+                        && (ld->last_status & STATUS_ERR_ALE) == 0))) {
         lh->error_count = 0;
         return false;
     }

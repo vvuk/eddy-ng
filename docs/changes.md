@@ -33,6 +33,7 @@
 * `SETUP` and `CALIBRATE` no longer drop a `tap_adjust_z` saved by `SAVE_CONFIG`.
 * `Z_OFFSET_APPLY_PROBE` uses the runtime `tap_adjust_z`.
 * More accurate sample timing, tap detection on the sensor's raw readings, and fixes for bed mesh interpolation of missing points and for retrying failed taps.
+* Homing Z from far away no longer fails with `Sensor error ([Amplitude])` when the sensor reports amplitude-high (as a cold coil can with the bed parked low): while homing, an amplitude error now stops the move only when the sensor's STATUS shows amplitude-low, since the STATUS read doesn't always show the amplitude-high flag. The unhomed start check also reads the status over several conversions. Rebuild and flash the MCU the sensor is on.
 
 ## 28-Apr-2025
 * Restructured the entire page layout to be more accommodating for GitHub Wiki

@@ -1487,15 +1487,22 @@ class ProbeEddy(EddyNgSensor):
         now_height = self._sampler.get_height_now()
 
         # If we can't get a value at all for right now, make sure the errors
-        # are not "low amplitude"
+        # are not "low amplitude". The latched status is the last poll's, and
+        # polls between conversions read it empty, so read it across several
+        # conversions rather than a few times in a row.
         if now_height is None:
-            ale_count = ahe_count = 0
-            for i in range(5):
+            ale_count = ahe_count = reads = 0
+            end = self._reactor.monotonic() + max(0.050, 4.0 * self._sensor.get_rcount_sec())
+            # the read cap only guards against a stalled clock
+            while reads < 500:
                 status = self._sensor.latched_status_str()
+                reads += 1
                 if "ALE" in status:
                     ale_count += 1
                 elif "AHE" in status:
                     ahe_count += 1
+                if reads >= 5 and self._reactor.monotonic() >= end:
+                    break
 
             if ale_count == 0 and ahe_count == 0:
                 raise self._printer.command_error(f"Got errors from sensor during homing, last status: {status}")
