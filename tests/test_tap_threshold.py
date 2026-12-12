@@ -297,3 +297,20 @@ def test_max_consecutive_failures_from_config():
     with pytest.raises(CommandError, match="Tap failed"):
         e.run_taps(FakeGcmd(), 16)
     assert len(taps) == 1
+
+
+def test_floor_base_moves_only_the_floor():
+    # the tap probe's window: start and lift from z_base, dive to TARGET_Z from floor_base
+    e, taps, moves = tapping_eddy([missed(200.0)])
+    with pytest.raises(CommandError, match="Tap failed"):
+        e.run_taps(FakeGcmd(MAX_CONSECUTIVE_FAILURES=0), 16, z_base=0.8, floor_base=0.0)
+    assert taps[0]["start_z"] == pytest.approx(e.params.tap_start_z + 0.8)
+    assert taps[0]["bed_z"] == pytest.approx(0.8)
+    assert taps[0]["target_z"] == pytest.approx(e.params.tap_target_z)
+    assert moves[-1][2] == pytest.approx(e.params.tap_start_z + 0.8)
+
+    e, taps, _ = tapping_eddy([missed(200.0)])
+    with pytest.raises(CommandError, match="Tap failed"):
+        e.run_taps(FakeGcmd(MAX_CONSECUTIVE_FAILURES=0), 16, z_base=0.0, floor_base=-0.6)
+    assert taps[0]["start_z"] == pytest.approx(e.params.tap_start_z)
+    assert taps[0]["target_z"] == pytest.approx(e.params.tap_target_z - 0.6)

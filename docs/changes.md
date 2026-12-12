@@ -18,6 +18,7 @@
 * When a tap doesn't trigger, the error says how high the tap signal got, compared to the threshold.
 * `PROBE_EDDY_NG_CALIBRATE` takes `USE_FOR=homing`, `tap` or `homing,tap` to make the active plate use the calibrated drive current.
 * On Klipper, probe commands accept `METHOD=tap` to probe with a tap (see [Probing with tap](tap.md#probing-with-tap)).
+* On Kalico, a tap probe, `<sensor>_tap`, for probe commands (`PROBE=`) and as the reference for axis twist compensation (see [Axis twist compensation](tap.md#axis-twist-compensation)).
 * Z homing works with Klipper v0.13.0-665 and newer, which home Z through the probe.
 * Experimental [nozzle alignment](nozzle-alignment.md) for toolchangers with an upward-facing sensor.
 * All commands are also available as `EDDYNG_<name>`, and take `SENSOR=` to choose a sensor.

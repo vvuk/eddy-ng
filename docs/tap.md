@@ -124,4 +124,29 @@ PROBE METHOD=tap
 
 This taps at the current position with the same parameters as `PROBE_EDDY_NG_TAP` (`SAMPLES`, `THRESHOLD` or `TAP_THRESHOLD`, `TARGET_Z`, `ADJUST_Z`, ...), and reports the Z where the nozzle touched the bed plus `tap_adjust_z`. Unlike `PROBE_EDDY_NG_TAP`, it doesn't re-home Z or change the G-code offset. Use it to measure Z offsets yourself (for example per tool), or with other probe commands, like `QUAD_GANTRY_LEVEL METHOD=tap`. The result is in `printer.probe.last_probe_position.z`.
 
+On Kalico, eddy-ng adds a second probe to Kalico's probe list instead: `<sensor>_tap` (`eddy_tap` for `[probe_eddy_ng eddy]`). It taps the same way, but first moves the sensor over the point to read the bed there: where the bed reads higher than Z=0 the tap starts that much higher, and where it reads lower the tap dives that much deeper (below `TARGET_Z`), so taps work across a bed that isn't level with where Z=0 was set. It never starts lower or stops higher than a tap from Z=0: over a high spot a tap that doesn't trigger still goes down to `TARGET_Z`, and over a low spot the tap starts up to 1mm further from the bed than `tap_start_z`. It refuses to tap where the sensor reads the bed more than 1mm from Z=0, so level a bed or gantry that's further out with the sensor first (e.g. `QUAD_GANTRY_LEVEL` without `PROBE=`), then refine with `PROBE=eddy_tap`. Where the sensor can't reach the point, it taps like `METHOD=tap`, relative to Z=0, without that check. Kalico's commands that probe a list of points take it as `PROBE=eddy_tap` (`BED_MESH_CALIBRATE`, `Z_TILT_ADJUST`, `QUAD_GANTRY_LEVEL`, `SCREWS_TILT_CALCULATE`), and calibrations that compare against a reference probe as `REFERENCE_PROBE=eddy_tap`. To tap once and see the Z without changing anything, use `MANUAL_PROBE PROBE=eddy_tap` (Kalico v2026.12.00 or newer). `LIST_PROBES` lists both.
+
+## Axis twist compensation
+
+The sensor reads the bed a few centimeters away from the nozzle, so if the gantry is twisted, or the sensor reads some parts of the bed differently, the bed mesh is off where the nozzle prints. Kalico's axis twist compensation fixes this with a map of the difference between the sensor and a reference probe. With eddy-ng, the reference can be a tap, which measures where the nozzle actually touches the bed.
+
+This needs Kalico v2026.12.00 or newer; Klipper's axis twist compensation only compares against a manual paper test.
+
+```
+[axis_twist_compensation]
+mesh_min: 20, 20
+mesh_max: 130, 130
+probe_count: 5, 5
+reference_probe: eddy_tap
+```
+
+Kalico moves the sensor over each point to read the bed, then the nozzle over the same point to tap, so every point has to be reachable by both. The tap is also detected by the sensor, which is then beside the nozzle by its `x_offset`/`y_offset`, so it has to be over the build plate too: on a printer with the sensor 20mm to the left of the nozzle, start the mesh 20mm in from the plate's left edge. Because the tap probe dives relative to the sensor's reading at each point, a tilted bed doesn't need a deeper `TARGET_Z`.
+
+1. Heat the bed (and chamber) as for printing, wait until the sensor's readings are steady, and clean the nozzle at about 150°C. If the readings drift while the calibration runs, the drift ends up in the map.
+2. Home, and run `PROBE_EDDY_NG_TAP` once.
+3. `AXIS_TWIST_COMPENSATION_CALIBRATE`. It reads the sensor at every point, then taps at every point; the taps take the same parameters as `PROBE_EDDY_NG_TAP`.
+4. `SAVE_CONFIG`.
+
+Kalico then corrects the sensor's readings with the map, in bed meshes (including `METHOD=rapid_scan`) and other probing. The [tap offset](printing.md#the-tap-offset) already makes the reading at the tap point right, so eddy-ng takes the map's value there back out of each reading: the corrected readings match the tap at the tap point, also when the map changes after the tap. Recalibrate after changing anything that the map measured, like the sensor's mounting or the build plate.
+
 Next: [Printing](printing.md).

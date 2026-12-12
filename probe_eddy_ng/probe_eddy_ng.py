@@ -29,7 +29,7 @@ from .compat import (
 )
 from .sampler import ProbeEddyProbeResult
 from .fmap import ProbeEddyFrequencyMap
-from .tap import TapResult, TapConfig, compute_tap_z, tap_filter_sos, is_tap_request, replay_tap_signal, ProbeEddyTapSession
+from .tap import TapResult, TapConfig, compute_tap_z, tap_filter_sos, is_tap_request, replay_tap_signal, ProbeEddyTapSession, ProbeEddyTapProbe
 from .liftoff import LiftoffFit, fit_liftoff, LIFTOFF_WINDOW_TIME, LIFTOFF_WINDOW_HEIGHT
 from .profiles import (
     DEFAULT_PROFILE,
@@ -290,7 +290,10 @@ class ProbeEddy(EddyNgSensor):
         # "probe" too.
         self.printer = self._printer
         self.is_default_probe = True
-        probe.ProbeList.get_list(self._printer).add_probe_object(self, config)
+        probe_list = probe.ProbeList.get_list(self._printer)
+        probe_list.add_probe_object(self, config)
+        # and "<name>_tap", which probes by tapping
+        probe_list.add_probe_object(ProbeEddyTapProbe(self), config)
 
     def _load_plate_calibration(self, config: ConfigWrapper, plate: PlateProfile):
         version = config.getint("calibration_version", default=-1)
@@ -1838,7 +1841,8 @@ class ProbeEddy(EddyNgSensor):
     #
     # AUTO_SETUP taps before there's a calibration, with these overrides:
     # drive_current and target_z replace the defaults; z_base is added to
-    # START_Z and TARGET_Z (and is part of the returned tap Z); gate_freqs
+    # START_Z and TARGET_Z (and is part of the returned tap Z); floor_base,
+    # if given, replaces z_base for TARGET_Z only; gate_freqs
     # are the frequencies the tap must pass through before a tap is looked
     # for, instead of the frequencies at home_trigger_height and
     # tap_trigger_safe_start_height from the calibration. stop_on_miss stops
@@ -1853,7 +1857,10 @@ class ProbeEddy(EddyNgSensor):
         z_base: float = 0.0,
         gate_freqs: Optional[Tuple[float, float]] = None,
         stop_on_miss: bool = False,
+        floor_base: Optional[float] = None,
     ) -> Tuple[float, float, float]:
+        if floor_base is None:
+            floor_base = z_base
         tap_drive_current: int = gcmd.get_int(
             name="DRIVE_CURRENT",
             default=drive_current or self._tap_drive_current,
@@ -1922,7 +1929,7 @@ class ProbeEddy(EddyNgSensor):
                 tap = self.do_one_tap(
                     gcmd=gcmd,
                     start_z=tap_start_z + z_base,
-                    target_z=target_z + z_base,
+                    target_z=target_z + floor_base,
                     tap_speed=tap_speed,
                     lift_speed=lift_speed,
                     tapcfg=tapcfg,
@@ -2025,7 +2032,7 @@ class ProbeEddy(EddyNgSensor):
                         "drive_current": tap_drive_current,
                         "adjust_z": gcmd.get_float("ADJUST_Z", self._tap_adjust_z),
                         "start_z": tap_start_z + z_base,
-                        "target_z": target_z + z_base,
+                        "target_z": target_z + floor_base,
                     },
                 )
 

@@ -41,7 +41,8 @@ eddy-ng works on both, with these differences:
 | Installing | `install.sh` modifies `src/Makefile` and `klippy/extras/bed_mesh.py` | No changes to Kalico |
 | Updating Klipper/Kalico | Uninstall eddy-ng first (see [below](#update-klipper-or-kalico)) | Just update |
 | `BED_MESH_CALIBRATE METHOD=rapid_scan` | Yes | October 2026 or newer |
-| `METHOD=tap` on probe commands ([Probing with tap](tap.md#probing-with-tap)) | Yes | No |
+| Probing with tap ([Probing with tap](tap.md#probing-with-tap)) | `METHOD=tap` | `PROBE=<sensor>_tap`, October 2026 or newer |
+| Tap as the reference for axis twist compensation ([details](tap.md#axis-twist-compensation)) | No | v2026.12.00 or newer |
 | Leveling that starts high and moves down ([Safety](safety.md#quad-gantry-leveling)) | Needs a macro | Built in (`adaptive_horizontal_move_z`) |
 | `SAVE_CONFIG` of a value also set in an included file ([details](profiles.md#saving-and-include-files)) | Fails | Works if the values match, or always with `autosave_includes` |
 | Cartographer clock (`static_pwm_clock`) | October 2025 or newer | January 2026 or newer |
