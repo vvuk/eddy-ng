@@ -8,6 +8,7 @@
 # This file may be distributed under the terms of the GNU GPLv3 license.
 from __future__ import annotations
 
+import inspect
 import logging
 import math
 from typing import Any, Dict, List, Optional, Tuple, final
@@ -21,6 +22,7 @@ from .compat import (
     ToolHead,
     probe,
     manual_probe,
+    HAS_PROBE_LIST,
     make_homing_move,
     set_position_z_homed,
     clear_z_homed,
@@ -217,16 +219,18 @@ class ProbeEddy(EddyNgSensor):
         # Our virtual endstop wrapper -- used for homing.
         self._endstop_wrapper = ProbeEddyEndstopWrapper(self)
 
-        # This class emulates "PrinterProbe". We use some existing helpers to implement
-        # functionality like start_session
-        self._printer.add_object("probe", self)
-
         # Kalico's PrinterProbe attributes that its probing code (ProbePointsHelper,
         # including METHOD=rapid_scan) reads directly
         self.name = self._full_name
         self.mcu_probe = self._endstop_wrapper
-        # Kalico's probe_list (axis_twist_compensation) identifies probes by this
-        self.probe_name = self._full_name
+        # Kalico's probe list (PROBE=, axis_twist_compensation) identifies
+        # probes by this, like its own probes: the last word of the section
+        # name, since a G-code parameter can't hold a space
+        self.probe_name = self._name
+
+        # This class emulates "PrinterProbe". We use some existing helpers to implement
+        # functionality like start_session
+        self._register_probe(config)
 
         if hasattr(probe, "ProbeCommandHelper"):
             self._cmd_helper = probe.ProbeCommandHelper(config, self, self._endstop_wrapper.query_endstop)
@@ -236,6 +240,8 @@ class ProbeEddy(EddyNgSensor):
         # when doing a scan, what's the offset between probe readings at the bed
         # scan height and the accurate bed height, based on the last tap.
         self._tap_offset = 0.0
+        # the toolhead position of the reading the tap offset came from
+        self._tap_offset_pos: Optional[List[float]] = None
         self._last_probe_result = 0.0
 
         self._tap_sos = tap_filter_sos(self.params, self._sensor.data_rate, self._printer.config_error)
@@ -274,6 +280,17 @@ class ProbeEddy(EddyNgSensor):
                 self.cmd_Z_OFFSET_APPLY_PROBE,
                 "Apply the current G-Code Z offset to tap_adjust_z",
             )
+
+    def _register_probe(self, config: ConfigWrapper):
+        if not HAS_PROBE_LIST:
+            self._printer.add_object("probe", self)
+            return
+        # Kalico's probe commands and axis_twist_compensation only find
+        # probes in its probe list. As the default probe, it adds us as
+        # "probe" too.
+        self.printer = self._printer
+        self.is_default_probe = True
+        probe.ProbeList.get_list(self._printer).add_probe_object(self, config)
 
     def _load_plate_calibration(self, config: ConfigWrapper, plate: PlateProfile):
         version = config.getint("calibration_version", default=-1)
@@ -646,6 +663,7 @@ class ProbeEddy(EddyNgSensor):
             self._sensor.set_drive_current(self._reg_drive_current)
         # both of these came from the last tap
         self._tap_offset = 0.0
+        self._tap_offset_pos = None
         self._clear_tap_gcode_adjustment()
         if plate is not old:
             self._z_not_homed()
@@ -1108,6 +1126,7 @@ class ProbeEddy(EddyNgSensor):
 
         # Whatever the last tap set up is about to be replaced
         self._tap_offset = 0.0
+        self._tap_offset_pos = None
         self._clear_tap_gcode_adjustment()
 
         try:
@@ -1445,7 +1464,7 @@ class ProbeEddy(EddyNgSensor):
 
         r = self.probe_static_height(duration)
         height = r.value
-        height += self._tap_offset
+        height += self._applied_tap_offset()
 
         # At what Z position would the toolhead be at for the probe to read
         # _home_trigger_height? In other words, if the probe tells us
@@ -1453,7 +1472,35 @@ class ProbeEddy(EddyNgSensor):
         # was moved up to 2.5, then the probe should read 2.0.
         probe_z = z + (z - height)
 
+        # Kalico's own probes add the axis twist compensation at this point
+        # (rapid scans get it from Kalico itself)
+        probe_z += self._twist_compensation(th_pos)
+
         return [th_pos[0], th_pos[1], probe_z]
+
+    # Kalico's axis twist compensation for a reading with the toolhead at
+    # th_pos, as Kalico's own probes get it. Its map-based version (v2026.12.00
+    # and newer) takes the probe; the earlier one has a single correction, for
+    # the default probe.
+    def _twist_compensation(self, th_pos) -> float:
+        if not HAS_PROBE_LIST:
+            return 0.0
+        atc = self._printer.lookup_object("axis_twist_compensation", None)
+        if atc is None:
+            return 0.0
+        get_value = atc.get_z_compensation_value
+        if len(inspect.signature(get_value).parameters) >= 2:
+            return float(get_value(th_pos, self))
+        return float(get_value(th_pos))
+
+    # The tap offset to add to a reading. The tap offset makes the reading
+    # over the tap point right; on Kalico, readings also get the axis twist
+    # compensation, so take out what it adds at the tap point. This uses the
+    # compensation as it is now, since it may have changed since the tap.
+    def _applied_tap_offset(self) -> float:
+        if self._tap_offset_pos is None:
+            return self._tap_offset
+        return self._tap_offset + self._twist_compensation(self._tap_offset_pos)
 
     #
     # Moving the sensor to the correct position
@@ -2139,6 +2186,8 @@ class ProbeEddy(EddyNgSensor):
 
         result = self.probe_static_height()
         self._tap_offset = float(self.params.home_trigger_height - result.value)
+        # where the reading was, for the axis twist compensation there
+        self._tap_offset_pos = th.get_position()
 
         self._log_msg(
             f"Probe computed tap at {computed_tap_z:.3f} (tap at z={tap_z:.3f}, "
