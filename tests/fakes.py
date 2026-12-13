@@ -146,5 +146,10 @@ class FakePrinter:
             return self.objects[name]
         return default
 
+    def add_object(self, name, obj):
+        if name in self.objects:
+            raise ConfigError(f"Printer object '{name}' already created")
+        self.objects[name] = obj
+
     def is_shutdown(self):
         return False

@@ -37,7 +37,7 @@ class ProbeEddyScanningProbe:
         # sensor thinks is _home_trigger_height vs. what it actually is.
         # For example, if we do a tap, adjust, and then we move the toolhead up
         # to 2.0 but the sensor says 1.950, then this would be +0.050.
-        self._tap_offset = eddy._tap_offset
+        self._tap_offset = eddy._applied_tap_offset()
 
         # how much to dwell at each sample position in addition to sample_time
         self._sample_time_delay = self.eddy.params.scan_sample_time_delay
@@ -169,7 +169,7 @@ class ProbeEddyDistanceCollector:
 
         # the scan may be at a different height than the tap was, but
         # this is the best adjustment we have (same as the probe session)
-        self._tap_offset = eddy._tap_offset
+        self._tap_offset = eddy._applied_tap_offset()
         self._sampler: ProbeEddySampler = eddy.start_sampler()
 
     def sample_rate(self) -> float:

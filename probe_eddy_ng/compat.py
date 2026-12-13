@@ -39,6 +39,10 @@ except ImportError:
 # Newer Klipper passes probe results around as manual_probe.ProbeResult
 HAS_PROBE_RESULT_TYPE = hasattr(manual_probe, "ProbeResult")
 
+# Kalico keeps a list of probes (probe.ProbeList), which its probe commands
+# select from with PROBE= and axis_twist_compensation with REFERENCE_PROBE=
+HAS_PROBE_LIST = hasattr(probe, "ProbeList")
+
 # Kalico (PR #1052) gives every command an execution context, and HomingMove
 # takes the command (and a required toolhead): HomingMove(printer, endstops,
 # toolhead, gcmd). Klipper and older Kalico have HomingMove(printer, endstops,
@@ -110,6 +114,7 @@ __all__ = [
     "HomingMove",
     "IS_KALICO",
     "HAS_PROBE_RESULT_TYPE",
+    "HAS_PROBE_LIST",
     "HOMING_MOVE_TAKES_GCMD",
     "make_homing_move",
     "set_position_z_homed",

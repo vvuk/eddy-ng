@@ -86,7 +86,7 @@ Every `PROBE_EDDY_NG_<name>` command is also available as `EDDYNG_<name>`. All o
 - `VALUE=`: the new value.
 - `ADJUST=`: add this to the current value.
 
-Klipper's own probe commands (`PROBE`, `QUAD_GANTRY_LEVEL` and so on) take `METHOD=tap` to probe with a tap (see [Probing with tap](tap.md#probing-with-tap)).
+Klipper's own probe commands (`PROBE`, `QUAD_GANTRY_LEVEL` and so on) take `METHOD=tap` to probe with a tap; on Kalico, the ones that probe a list of points take `PROBE=<sensor>_tap` (see [Probing with tap](tap.md#probing-with-tap)).
 
 ## Profiles
 
